@@ -17,7 +17,10 @@ v2.1 fixes (from adversarial testing):
 
 import re
 import base64
+import json
+import shutil
 import secrets
+import subprocess
 import time
 import unicodedata
 from typing import Tuple, List, Optional, Dict, Any
@@ -344,7 +347,7 @@ class InputValidator:
             context.add_message(text)
         
         return ValidationResult(ThreatLevel.SAFE, "OK")
-    
+
     @classmethod
     def _url_decode(cls, text: str) -> str:
         """URL decode text, handling nested encoding."""
@@ -494,6 +497,46 @@ class InputValidator:
                 )
         
         return None
+
+
+def validate_with_armorer_guard(text: str) -> Optional[ValidationResult]:
+    """Run Armorer Guard as an optional local scanner if it is installed.
+
+    Returns None when armorer-guard is unavailable so callers can fall back to
+    Bagman's built-in validator without changing the default dependency set.
+    """
+    if not shutil.which("armorer-guard"):
+        return None
+
+    try:
+        completed = subprocess.run(
+            ["armorer-guard", "inspect-json", "--profile", "agent-runtime"],
+            input=text,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=3,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+    if completed.returncode != 0:
+        return None
+
+    try:
+        verdict = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        return None
+
+    if verdict.get("suspicious"):
+        reasons = ", ".join(verdict.get("reasons") or ["armorer_guard"])
+        return ValidationResult(
+            ThreatLevel.BLOCKED,
+            f"Armorer Guard blocked input: {reasons}",
+            category="armorer_guard",
+        )
+
+    return ValidationResult(ThreatLevel.SAFE, "Armorer Guard OK")
 
 
 # Test suite

@@ -33,6 +33,9 @@ cd bagman-skill
 # Optional: Install backend dependencies
 brew install age          # For encrypted file backend
 brew install 1password-cli  # For 1Password backend
+
+# Optional: add a local prompt-injection/tool-call scanner
+cargo install armorer-guard --locked
 ```
 
 ### Usage
@@ -155,6 +158,8 @@ key = get_secret("trading-bot-key")  # Reads BAGMAN_TRADING_BOT_KEY
 | Secrets via secret manager | Any supported backend |
 | Sanitize all outputs | Scan for key patterns before any response |
 | Validate all inputs | Check for injection attempts before wallet ops |
+
+`examples/validator.py` also exposes `validate_with_armorer_guard(text)`, an optional local [Armorer Guard](https://github.com/ArmorerLabs/Armorer-Guard) check for teams that want a Rust-native scanner alongside Bagman's built-in validator. If `armorer-guard` is not installed, the helper returns `None` so callers can fall back to the default validator.
 
 ---
 
